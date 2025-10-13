@@ -20,7 +20,7 @@ const PublicCV = () => {
       }
 
       try {
-        const res = await axios.get(`/api/resumes/public/user/${userId}`);
+        const res = await axios.get(`http://localhost:5001/api/resumes/public/user/${userId}`);
         setResume(res.data);
       } catch (err) {
         console.error("Erreur récupération CV public:", err.response || err);
@@ -53,7 +53,7 @@ const PublicCV = () => {
   return (
     <div className="max-w-6xl mx-auto p-6">
       <div className="bg-white rounded-lg shadow-sm border p-6 mb-6 flex justify-between items-center">
-        <h1 className="text-2xl font-bold">CV de {resume.ownerName || "Utilisateur"}</h1>
+        <h1 className="text-2xl font-bold">CV de {resume.profileInfo.fullName}</h1>
         <button onClick={() => navigate(-1)} className="px-4 py-2 bg-indigo-600 text-white rounded-lg flex items-center gap-2">
           <ArrowLeftIcon className="h-5 w-5" /> Retour
         </button>

@@ -41,11 +41,58 @@ router.post("/:offerId/apply", authenticate, authorize("candidate", "admin"), as
 // ----------------- GET : candidatures pour les offres du recruteur -----------------
 
 
-router.get("/my-applications", authenticate, authorize("recruiter", "admin"), async (req, res) => {
+// router.get("/my-applications", authenticate, authorize("recruiter", "admin"), async (req, res) => {
+//   try {
+//     const recruiterId = req.user.id;
+
+//     // 1. Récupérer les candidatures avec les offres et les candidats
+//     const applications = await Application.find()
+//       .populate({
+//         path: "offer",
+//         match: { recruiterId },
+//         select: "title company location contractType createdAt",
+//       })
+//       .populate({
+//         path: "applicant",
+//         select: "username email"
+//       })
+//       .sort({ createdAt: -1 });
+
+//     // 2. Filtrer les candidatures liées à ce recruteur
+//     const filteredApplications = applications.filter(app => app.offer);
+
+//     // 3. Extraire les IDs des candidats
+//     const applicantIds = filteredApplications.map(app => app.applicant._id);
+
+//     // 4. Récupérer les CV liés à ces candidats
+//     const resumes = await Resume.find({ owner: { $in: applicantIds } })
+//       .select("owner profileInfo contactInfo");
+
+//     // 5. Créer une correspondance entre owner et son CV
+//     const resumeMap = new Map();
+//     resumes.forEach(resume => {
+//       resumeMap.set(resume.owner.toString(), resume);
+//     });
+
+//     // 6. Fusionner les candidatures avec les CV
+//     const enrichedApplications = filteredApplications.map(app => ({
+//       ...app.toObject(),
+//       resume: resumeMap.get(app.applicant._id.toString()) || null
+//     }));
+
+//     // 7. Envoyer la réponse
+//     res.json(enrichedApplications);
+//   } catch (error) {
+//     console.error("Erreur lors de la récupération des candidatures :", error);
+//     res.status(500).json({ error: "Erreur serveur" });
+//   }
+// });
+
+// RECRUTEUR - candidatures reçues
+router.get("/applications-received", authenticate, authorize("recruiter", "admin"), async (req, res) => {
   try {
     const recruiterId = req.user.id;
 
-    // 1. Récupérer les candidatures avec les offres et les candidats
     const applications = await Application.find()
       .populate({
         path: "offer",
@@ -54,40 +101,19 @@ router.get("/my-applications", authenticate, authorize("recruiter", "admin"), as
       })
       .populate({
         path: "applicant",
-        select: "username email"
+        select: "firstName lastName email",
       })
       .sort({ createdAt: -1 });
 
-    // 2. Filtrer les candidatures liées à ce recruteur
+    // Ne garder que les candidatures sur ses offres
     const filteredApplications = applications.filter(app => app.offer);
 
-    // 3. Extraire les IDs des candidats
-    const applicantIds = filteredApplications.map(app => app.applicant._id);
-
-    // 4. Récupérer les CV liés à ces candidats
-    const resumes = await Resume.find({ owner: { $in: applicantIds } })
-      .select("owner profileInfo contactInfo");
-
-    // 5. Créer une correspondance entre owner et son CV
-    const resumeMap = new Map();
-    resumes.forEach(resume => {
-      resumeMap.set(resume.owner.toString(), resume);
-    });
-
-    // 6. Fusionner les candidatures avec les CV
-    const enrichedApplications = filteredApplications.map(app => ({
-      ...app.toObject(),
-      resume: resumeMap.get(app.applicant._id.toString()) || null
-    }));
-
-    // 7. Envoyer la réponse
-    res.json(enrichedApplications);
+    res.json(filteredApplications);
   } catch (error) {
-    console.error("Erreur lors de la récupération des candidatures :", error);
+    console.error("Erreur lors de la récupération des candidatures du recruteur :", error);
     res.status(500).json({ error: "Erreur serveur" });
   }
 });
-
 
 
 // ----------------- GET : historique des candidatures du candidat -----------------

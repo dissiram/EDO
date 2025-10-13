@@ -5,7 +5,7 @@ import logo from '../assets/iconnew.svg';
 
 export default function Footer() {
   return (
-    <footer className="bg-gray-900 text-gray-300 py-10 px-6">
+    <footer className="bg-gray-900 text-gray-300 py-20 px-6">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
           <div>
              <img src={logo} alt="logo" className="w-10" />
@@ -15,7 +15,7 @@ export default function Footer() {
           <h3 className="text-lg font-semibold text-white mb-4">Liens rapides</h3>
           <ul className="space-y-2 text-sm">
             <li><a href="/" className="hover:text-blue-500 transition">Accueil</a></li>
-            <li><a href="/services" className="hover:text-blue-500 transition">Demandeurs</a></li>
+            <li><a href="/formations" className="hover:text-blue-500 transition">Formations & Bourses</a></li>
            
           </ul>
         </div>
@@ -23,8 +23,8 @@ export default function Footer() {
           <h3 className="text-lg font-semibold text-white mb-4">Liens rapides</h3>
           <ul className="space-y-2 text-sm">
            
-            <li><a href="/portfolio" className="hover:text-blue-500 transition">Entreprises</a></li>
-            <li><a href="/contact" className="hover:text-blue-500 transition">Annonceurs</a></li>
+            <li><a href="/entreprises" className="hover:text-blue-500 transition">Entreprises</a></li>
+            <li><a href="/recruteurs" className="hover:text-blue-500 transition">Annonceurs</a></li>
           </ul>
         </div>
 
@@ -41,10 +41,10 @@ export default function Footer() {
       </div>
 
       {/* Bas de page */}
-      <h1 className="text-4xl md:text-6xl lg:text-9xl font-bold text-center py-10">
+      {/* <h1 className="text-4xl md:text-6xl lg:text-9xl font-bold text-center py-10">
       MIAKPO DO
-     </h1>
-        <div className=" border-t border-gray-700 pt-6 text-center text-sm text-gray-500">
+     </h1> */}
+        <div className=" border-t border-gray-700 pt-10 mt-10 text-center text-sm text-gray-500">
         © {new Date().getFullYear()} MIAKPO DO. Tous droits réservés.
       </div>
     </footer>

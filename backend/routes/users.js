@@ -5,16 +5,16 @@ import User from '../models/User.js';
 
 const router = express.Router();
 
-// Get current user profile
+// ---------------- GET current user profile ----------------
 router.get('/profile', authenticate, async (req, res) => {
   try {
     if (!req.user) return res.status(401).json({ message: 'Utilisateur non authentifié' });
 
-    // Récupérer le user complet depuis la DB pour être sûr
-    const user = await User.findById(req.user._id).select('-password');
+    // Récupérer l'utilisateur complet depuis la DB
+    const user = await User.findById(req.user.id).select('-password');
     if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
 
-    res.json({ 
+    res.json({
       user: {
         _id: user._id,
         firstName: user.firstName,
@@ -29,17 +29,17 @@ router.get('/profile', authenticate, async (req, res) => {
   }
 });
 
-// Update user profile
+// ---------------- UPDATE user profile ----------------
 router.put('/profile', authenticate, upload.single('profileImage'), async (req, res) => {
   try {
     const updates = { ...req.body };
-    
+
     if (req.file) {
       updates.profileImage = `/uploads/${req.file.filename}`;
     }
 
     const user = await User.findByIdAndUpdate(
-      req.user._id,
+      req.user.id,
       updates,
       { new: true, runValidators: true }
     );
@@ -53,13 +53,12 @@ router.put('/profile', authenticate, upload.single('profileImage'), async (req, 
   }
 });
 
-// Get all users (admin only)
+// ---------------- GET all users (admin only) ----------------
 router.get('/', authenticate, authorize('admin'), async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
     const role = req.query.role;
-    
     const query = {};
     if (role) query.role = role;
 
@@ -85,18 +84,14 @@ router.get('/', authenticate, authorize('admin'), async (req, res) => {
   }
 });
 
-// Get user by ID
+// ---------------- GET user by ID ----------------
 router.get('/:id', authenticate, async (req, res) => {
   try {
     const user = await User.findById(req.params.id).select('-password');
-    
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
+    if (!user) return res.status(404).json({ message: 'User not found' });
 
-    // Only admin or the user themselves can view full profile
-    if (req.user.role !== 'admin' && req.user._id.toString() !== req.params.id) {
-      // Return limited public info
+    // Seul l’admin ou l’utilisateur lui-même peut voir le profil complet
+    if (req.user.role !== 'admin' && req.user.id !== req.params.id) {
       const publicInfo = {
         _id: user._id,
         firstName: user.firstName,
@@ -114,14 +109,11 @@ router.get('/:id', authenticate, async (req, res) => {
   }
 });
 
-// Delete user (admin only)
+// ---------------- DELETE user (admin only) ----------------
 router.delete('/:id', authenticate, authorize('admin'), async (req, res) => {
   try {
     const user = await User.findByIdAndDelete(req.params.id);
-    
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
+    if (!user) return res.status(404).json({ message: 'User not found' });
 
     res.json({ message: 'User deleted successfully' });
   } catch (error) {
@@ -129,14 +121,11 @@ router.delete('/:id', authenticate, authorize('admin'), async (req, res) => {
   }
 });
 
-// Toggle user active status (admin only)
+// ---------------- TOGGLE user active status (admin only) ----------------
 router.patch('/:id/toggle-status', authenticate, authorize('admin'), async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
-    
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
+    if (!user) return res.status(404).json({ message: 'User not found' });
 
     user.isActive = !user.isActive;
     await user.save();

@@ -37,12 +37,12 @@ export default function JoinUs() {
           viewport={{ once: true }}
         >
           <h2 className="text-3xl md:text-4xl font-bold mb-6 text-gray-800">
-            Rejoignez-nous dès 
-            <span className="text-blue-700"> aujourd'hui !</span>
+            Bourses et Formations au
+            <span className="text-blue-700">Togo !</span>
           </h2>
           <p className="text-lg text-gray-600 mb-8">
-            Découvrez des opportunités passionnantes et faites partie d'une communauté dynamique. 
-            Que vous cherchiez un emploi, un stage ou des missions freelance, nous avons tout pour vous.
+            Découvrez des opportunités de formations et de bourses passionnantes au Togo. 
+            Que vous cherchiez une ecole de formation, des bourses,ou tout simplement a vous reconvertir, nous avons tout pour vous.
           </p>
 
           <motion.div
@@ -52,10 +52,10 @@ export default function JoinUs() {
             className="flex justify-center md:justify-start"
           >
             <Link
-              to="/register"
+              to="/formations"
               className="bg-blue-700 text-white px-8 py-4 rounded-full font-medium text-lg shadow-lg hover:bg-blue-800 transition-colors duration-200 inline-block text-center"
             >
-              Faire partir de nos utilisateurs
+              Explorer les bourses et formations
             </Link>
           </motion.div>
         </motion.div>

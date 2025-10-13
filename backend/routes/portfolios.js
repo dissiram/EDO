@@ -56,6 +56,7 @@ router.get("/:userId", async (req, res) => {
   }
 });
 
+//portfolio publique
 router.get('/public/user/:userId', async (req, res) => {
   try {
     const portfolio = await Portfolio.findOne({ user: req.params.userId, public: true });

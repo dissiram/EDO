@@ -50,11 +50,9 @@ const StatCard = ({ stat }) => {
 // --- Utilitaire temps écoulé ---
 const timeAgo = (dateString) => {
   if (!dateString) return "Date inconnue";
-
   const date = new Date(dateString);
   const now = new Date();
   const diff = Math.floor((now - date) / 1000);
-
   if (diff < 60) return `il y a ${diff} sec`;
   if (diff < 3600) return `il y a ${Math.floor(diff / 60)} min`;
   if (diff < 86400) return `il y a ${Math.floor(diff / 3600)} h`;
@@ -63,15 +61,24 @@ const timeAgo = (dateString) => {
 
 // --- Dashboard recruteur ---
 const AnnouncerDashboard = () => {
+  const [user, setUser] = useState(null);
   const [offers, setOffers] = useState([]);
   const [stats, setStats] = useState([]);
   const [recentApplications, setRecentApplications] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false); 
 
   const handleCreateOffer = () => {
     window.location.href = "/dashboard/announcer/create";
+  };
+
+  const handleToggleMenu = () => setMenuOpen((prev) => !prev);
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    window.location.href = "/login";
   };
 
   useEffect(() => {
@@ -87,6 +94,12 @@ const AnnouncerDashboard = () => {
           return;
         }
 
+        // --- Profil utilisateur ---
+        const profileRes = await axios.get("http://localhost:5001/api/users/profile", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setUser(profileRes.data.user);
+
         // --- Offres du recruteur ---
         const offersRes = await axios.get("http://localhost:5001/api/offers/me", {
           headers: { Authorization: `Bearer ${token}` },
@@ -94,8 +107,9 @@ const AnnouncerDashboard = () => {
         setOffers(offersRes.data || []);
 
         // --- 3 dernières candidatures ---
+        let applicationsRes;
         try {
-          const applicationsRes = await axios.get(
+          applicationsRes = await axios.get(
             "http://localhost:5001/api/applications/recent",
             { headers: { Authorization: `Bearer ${token}` } }
           );
@@ -105,25 +119,29 @@ const AnnouncerDashboard = () => {
         }
 
         // --- Statistiques ---
+        const statsRes = await axios.get("http://localhost:5001/api/stats", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
         setStats([
           {
             id: 1,
             title: "Offres publiées",
-            value: offersRes.data.length || 0,
+            value: statsRes.data.offersCount || 0,
             icon: BriefcaseIcon,
             color: "bg-blue-500",
           },
           {
             id: 2,
-            title: "Candidatures récentes",
-            value: recentApplications.length,
+            title: "Candidatures reçues",
+            value: statsRes.data.myApplicationsCount || 0,
             icon: ClipboardDocumentListIcon,
             color: "bg-green-500",
           },
           {
             id: 3,
             title: "Vues totales",
-            value: 0,
+            value: statsRes.data.clicksCount || 0,
             icon: CursorArrowRaysIcon,
             color: "bg-yellow-500",
           },
@@ -141,8 +159,8 @@ const AnnouncerDashboard = () => {
 
   // --- Filtrage offres ---
   const filteredOffers = useMemo(() => {
+    const term = searchTerm.toLowerCase();
     return offers.filter((offer) => {
-      const term = searchTerm.toLowerCase();
       return (
         !term ||
         offer.title?.toLowerCase().includes(term) ||
@@ -180,7 +198,7 @@ const AnnouncerDashboard = () => {
       {/* --- Header --- */}
       <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
         <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">
-          Bienvenue !
+          Bienvenue, {user?.firstName || user?.username || "Recruteur"} !
         </h1>
 
         <div className="flex items-center gap-4 w-full sm:w-auto">
@@ -217,6 +235,26 @@ const AnnouncerDashboard = () => {
                 5
               </span>
             </motion.div>
+          </div>
+
+          {/* Avatar + Menu */}
+          <div className="relative">
+            <img
+              src={user?.profileImage || "/avatar.png"}
+              alt="Avatar"
+              className="h-10 w-15 rounded-full cursor-pointer border-2 border-indigo-500"
+              onClick={handleToggleMenu}
+            />
+            {menuOpen && (
+              <div className="absolute right-0 mt-2 w-48 bg-white border rounded-lg shadow-lg z-50">
+                <button
+                  onClick={handleLogout}
+                  className="block w-full text-left px-4 py-3 hover:bg-indigo-50 transition-colors"
+                >
+                  Déconnexion
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

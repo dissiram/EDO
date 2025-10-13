@@ -19,7 +19,7 @@ import applicationRoutes from './routes/application.js';
 import statsRoutes from "./routes/stats.js";
 import matchRoutes from "./routes/matchRoutes.js";
 import favoritesRoutes from "./routes/favorites.js";
-
+import adminOfferRoutes from "./routes/adminOffers.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,6 +53,8 @@ app.use('/api/applications', applicationRoutes);
 app.use("/api/stats", statsRoutes);
 app.use("/api/match", matchRoutes);
 app.use("/api/favorites", favoritesRoutes);
+app.use("/api/admin/offers",adminOfferRoutes);
+
 
 // Health check
 app.get('/api/health', (req, res) => {

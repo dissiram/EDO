@@ -5,7 +5,7 @@ import { authenticate, authorize } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// 🔹 Créer ou mettre à jour un CV pour l'utilisateur connecté
+//  Créer ou mettre à jour un CV pour l'utilisateur connecté
 router.post("/", authenticate, async (req, res) => {
   try {
     if (!req.user || !req.user.id) {
@@ -33,7 +33,7 @@ router.post("/", authenticate, async (req, res) => {
   }
 });
 
-// 🔹 Récupérer le CV de l'utilisateur connecté
+//  Récupérer le CV de l'utilisateur connecté
 router.get("/me", authenticate, async (req, res) => {
   try {
     const resume = await Resume.findOne({ owner: req.user.id });
@@ -45,7 +45,7 @@ router.get("/me", authenticate, async (req, res) => {
   }
 });
 
-// 🔹 Mettre à jour un CV existant par ID (propriétaire ou admin)
+//  Mettre à jour un CV existant par ID (propriétaire ou admin)
 router.put("/:id", authenticate, async (req, res) => {
   try {
     const resume = await Resume.findById(req.params.id);
@@ -64,7 +64,7 @@ router.put("/:id", authenticate, async (req, res) => {
   }
 });
 
-// 🔹 Récupérer un CV par ID (privé ou admin)
+//  Récupérer un CV par ID (privé ou admin)
 router.get("/:id", authenticate, async (req, res) => {
   try {
     const resume = await Resume.findById(req.params.id);
@@ -82,7 +82,7 @@ router.get("/:id", authenticate, async (req, res) => {
   }
 });
 
-// 🔹 Récupérer le CV PUBLIC d'un utilisateur par son ID
+//  Récupérer le CV PUBLIC d'un utilisateur par son ID
 router.get("/public/user/:userId", async (req, res) => {
   try {
     const resume = await Resume.findOne({ 

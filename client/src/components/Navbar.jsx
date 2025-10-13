@@ -40,7 +40,7 @@ export default function Navbar() {
 
   const MenuLinks = () => (
     <>
-      <Link to="/formations" className="text-gray-900 hover:text-blue-900">Espace candidats</Link>
+      <Link to="/" className="text-gray-900 hover:text-blue-900">Espace candidats</Link>
       <Link to="/" className="text-gray-900 hover:text-blue-900">Centre d'aide</Link>
 
       {user ? (

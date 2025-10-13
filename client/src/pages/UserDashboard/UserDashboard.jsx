@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+// src/pages/dashboard/UserDashboard.jsx
+import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -8,14 +9,13 @@ import {
   EnvelopeIcon,
   MagnifyingGlassIcon,
   XMarkIcon,
-  BuildingOfficeIcon
+  BuildingOfficeIcon,
 } from "@heroicons/react/24/outline";
 import OfferCard from "../../components/OfferCard";
 
 export default function UserDashboard() {
   const [user, setUser] = useState(null);
   const [offers, setOffers] = useState([]);
-  const [filteredOffers, setFilteredOffers] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -23,24 +23,25 @@ export default function UserDashboard() {
   const [notificationsCount, setNotificationsCount] = useState(3);
   const [messagesCount, setMessagesCount] = useState(2);
   const [notification, setNotification] = useState(null);
-  const offersPerPage = 6;
 
+  const offersPerPage = 6;
   const API_URL = "http://localhost:5001/api";
 
   // 🔹 Auto-hide notification
   useEffect(() => {
-    if (notification) {
-      const timer = setTimeout(() => setNotification(null), 3000);
-      return () => clearTimeout(timer);
-    }
+    if (!notification) return;
+    const t = setTimeout(() => setNotification(null), 3000);
+    return () => clearTimeout(t);
   }, [notification]);
 
-  // 🔹 Récupération profil utilisateur
+  // 🔹 Récupérer le profil de l'utilisateur connecté
   useEffect(() => {
     const fetchUser = async () => {
       try {
+        const token = localStorage.getItem("token");
+        if (!token) return;
         const res = await axios.get(`${API_URL}/users/profile`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${token}` },
         });
         setUser(res.data.user);
       } catch (err) {
@@ -50,67 +51,75 @@ export default function UserDashboard() {
     fetchUser();
   }, []);
 
-  // 🔹 Récupération des offres
+  // 🔹 Récupérer les offres et les favoris
   useEffect(() => {
-    const fetchOffers = async () => {
+    const fetchOffersAndFavorites = async () => {
       setIsLoading(true);
       try {
-        const res = await axios.get(`${API_URL}/offers`);
-        setOffers(res.data);
-        setFilteredOffers(res.data);
+        // 1️⃣ Offres
+        const resOffers = await axios.get(`${API_URL}/offers`);
+        const offersData = Array.isArray(resOffers.data) ? resOffers.data : [];
+        setOffers(offersData);
+
+        // 2️⃣ Favoris (si token)
+        const token = localStorage.getItem("token");
+        if (token) {
+          const resFavs = await axios.get(`${API_URL}/favorites`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const favoriteIds = (resFavs.data || []).map((f) => (f.offer ? f.offer._id : f._id));
+
+          setOffers(offersData.map(o => ({ ...o, isFavorite: favoriteIds.includes(o._id) })));
+        }
       } catch (err) {
-        console.error("Erreur chargement offres:", err);
+        console.error("Erreur chargement offres/favoris:", err);
       } finally {
         setIsLoading(false);
       }
     };
-    fetchOffers();
+    fetchOffersAndFavorites();
   }, []);
 
-  // 🔹 Récupération favoris et application
-  useEffect(() => {
-    const fetchFavorites = async () => {
-      try {
-        const token = localStorage.getItem("token");
-        if (!token) return;
-
-        const res = await axios.get(`${API_URL}/favorites`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        const favoriteIds = res.data.map(f => f.offer ? f.offer._id : f._id);
-
-        setOffers(prev => prev.map(o => ({ ...o, isFavorite: favoriteIds.includes(o._id) })));
-        setFilteredOffers(prev => prev.map(o => ({ ...o, isFavorite: favoriteIds.includes(o._id) })));
-      } catch (err) {
-        console.error("Erreur chargement favoris:", err);
-      }
-    };
-
-    if (offers.length > 0) fetchFavorites();
-  }, [offers]);
-
-  // 🔹 Filtrage offres en temps réel
-  useEffect(() => {
-    const filtered = offers.filter(offer =>
-      offer.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      offer.company?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      offer.location?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      offer.type?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      offer.description?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-    setFilteredOffers(filtered);
-    setCurrentPage(1);
-  }, [searchTerm, offers]);
+  // 🔹 Filtrage + recherche
+  const filteredOffers = useMemo(() => {
+    const term = (searchTerm || "").trim().toLowerCase();
+    if (!term) return offers;
+    return offers.filter((offer) => {
+      return (
+        String(offer.title || "").toLowerCase().includes(term) ||
+        String(offer.company || "").toLowerCase().includes(term) ||
+        String(offer.location || "").toLowerCase().includes(term) ||
+        String(offer.contractType || "").toLowerCase().includes(term) ||
+        String(offer.description || "").toLowerCase().includes(term)
+      );
+    });
+  }, [offers, searchTerm]);
 
   // 🔹 Pagination
-  const indexOfLastOffer = currentPage * offersPerPage;
-  const indexOfFirstOffer = indexOfLastOffer - offersPerPage;
-  const currentOffers = filteredOffers.slice(indexOfFirstOffer, indexOfLastOffer);
-  const totalPages = Math.ceil(filteredOffers.length / offersPerPage);
+  useEffect(() => setCurrentPage(1), [searchTerm]);
+  const totalPages = Math.max(1, Math.ceil(filteredOffers.length / offersPerPage));
+  useEffect(() => setCurrentPage(prev => Math.min(prev, totalPages)), [totalPages]);
+  const currentOffers = useMemo(() => {
+    const start = (currentPage - 1) * offersPerPage;
+    return filteredOffers.slice(start, start + offersPerPage);
+  }, [filteredOffers, currentPage]);
+
+  const clearSearch = () => setSearchTerm("");
+  const goToPage = (n) => setCurrentPage(Math.max(1, Math.min(totalPages, n)));
+  const nextPage = () => goToPage(currentPage + 1);
+  const prevPage = () => goToPage(currentPage - 1);
+  const getPageNumbers = () => {
+    const pageNumbers = [];
+    const maxVisible = 5;
+    let start = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+    let end = Math.min(totalPages, start + maxVisible - 1);
+    if (end - start + 1 < maxVisible) start = Math.max(1, end - maxVisible + 1);
+    for (let i = start; i <= end; i++) pageNumbers.push(i);
+    return pageNumbers;
+  };
 
   // 🔹 Actions
-  const toggleMenu = () => setMenuOpen(!menuOpen);
+  const toggleMenu = () => setMenuOpen(s => !s);
   const handleMenuClick = (option) => {
     setMenuOpen(false);
     if (option === "cv") window.location.href = "/dashboard/user/mycv";
@@ -118,57 +127,38 @@ export default function UserDashboard() {
     else if (option === "notifications") window.location.href = "/notifications";
     else if (option === "messages") window.location.href = "/messages";
   };
-
   const handleApply = async (offerId) => {
     try {
+      const token = localStorage.getItem("token");
+      if (!token) return window.location.href = "/login";
       await axios.post(`${API_URL}/applications/${offerId}/apply`, {}, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+        headers: { Authorization: `Bearer ${token}` }
       });
       setNotification({ type: "success", message: "Candidature envoyée avec succès !" });
     } catch (err) {
-      console.error(err);
       setNotification({ type: "error", message: err.response?.data?.message || "❌ Erreur lors de la candidature" });
     }
   };
-
-  // 🔹 Toggle favoris
   const handleToggleFavorite = async (offerId, isFavorite) => {
     try {
       const token = localStorage.getItem("token");
-      if (!token) return;
+      if (!token) return window.location.href = "/login";
 
       if (isFavorite) {
         await axios.delete(`${API_URL}/favorites/${offerId}`, { headers: { Authorization: `Bearer ${token}` } });
         setNotification({ type: "success", message: "Offre retirée des favoris" });
       } else {
         const res = await axios.post(`${API_URL}/favorites/${offerId}`, {}, { headers: { Authorization: `Bearer ${token}` } });
-        if (res.data.alreadyFavorite) {
+        if (res.data?.alreadyFavorite) {
           setNotification({ type: "info", message: "Cette offre est déjà dans vos favoris" });
         } else {
           setNotification({ type: "success", message: "Offre ajoutée aux favoris" });
         }
       }
-
       setOffers(prev => prev.map(o => o._id === offerId ? { ...o, isFavorite: !isFavorite } : o));
-      setFilteredOffers(prev => prev.map(o => o._id === offerId ? { ...o, isFavorite: !isFavorite } : o));
     } catch (err) {
-      console.error("Erreur toggle favoris:", err.response?.data || err.message);
       setNotification({ type: "error", message: "Erreur lors de la mise à jour des favoris" });
     }
-  };
-
-  const clearSearch = () => setSearchTerm("");
-  const paginate = (pageNumber) => setCurrentPage(pageNumber);
-  const nextPage = () => currentPage < totalPages && setCurrentPage(currentPage + 1);
-  const prevPage = () => currentPage > 1 && setCurrentPage(currentPage - 1);
-  const getPageNumbers = () => {
-    const pageNumbers = [];
-    const maxVisiblePages = 5;
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-    if (endPage - startPage + 1 < maxVisiblePages) startPage = Math.max(1, endPage - maxVisiblePages + 1);
-    for (let i = startPage; i <= endPage; i++) pageNumbers.push(i);
-    return pageNumbers;
   };
 
   return (
@@ -177,10 +167,10 @@ export default function UserDashboard() {
       <AnimatePresence>
         {notification && (
           <motion.div
-            initial={{ opacity: 0, y: -20, scale: 0.9 }}
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.9 }}
-            transition={{ duration: 0.3 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            transition={{ duration: 0.25 }}
             className={`fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white font-medium z-50
               ${notification.type === "success" ? "bg-green-500" : notification.type === "info" ? "bg-blue-500" : "bg-red-500"}`}
           >
@@ -189,30 +179,29 @@ export default function UserDashboard() {
         )}
       </AnimatePresence>
 
-      {/* Header + barre recherche + notifications */}
+      {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="lg:flex-1">
-          <h1 className="text-3xl font-bold text-gray-900">Salut, {user?.username || "Utilisateur"} !</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Salut, {user?.firstName || user?.username || ""} !</h1>
           <p className="text-gray-600 mt-1">Découvrez vos offres disponibles</p>
         </div>
+
         <div className="relative lg:flex-1 max-w-2xl">
           <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
           <input
             type="text"
             placeholder="Rechercher par titre, entreprise, lieu..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={e => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent shadow-sm"
           />
           {searchTerm && (
-            <button
-              onClick={clearSearch}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-            >
+            <button onClick={clearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
               <XMarkIcon className="h-5 w-5" />
             </button>
           )}
         </div>
+
         <div className="flex items-center gap-4">
           <button onClick={() => handleMenuClick("notifications")} className="relative p-2 text-gray-600 hover:text-indigo-600 transition-colors">
             <BellIcon className="h-6 w-6" />
@@ -222,13 +211,14 @@ export default function UserDashboard() {
             <EnvelopeIcon className="h-6 w-6" />
             {messagesCount > 0 && <span className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">{messagesCount}</span>}
           </button>
+
           <div className="relative">
             <img
-              src="/avatar.png"
+              src={user?.profileImage || "/avatar.png"}
               alt="Avatar"
               className="h-12 w-12 rounded-full cursor-pointer border-2 border-indigo-500"
               onClick={toggleMenu}
-              onError={(e) => { e.target.src = 'https://via.placeholder.com/48x48/3B82F6/FFFFFF?text=U'; }}
+              onError={e => { e.target.src = 'https://via.placeholder.com/48x48/3B82F6/FFFFFF?text=U'; }}
             />
             {menuOpen && (
               <div className="absolute right-0 mt-2 w-48 bg-white border rounded-lg shadow-lg z-50">
@@ -258,13 +248,14 @@ export default function UserDashboard() {
             <p className="text-gray-700 font-medium">{filteredOffers.length} offre{filteredOffers.length > 1 ? "s" : ""} trouvée{filteredOffers.length > 1 ? "s" : ""}</p>
             {filteredOffers.length > offersPerPage && <p className="text-gray-500 text-sm">Page {currentPage} sur {totalPages}</p>}
           </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {currentOffers.map((offer) => (
+            {currentOffers.map(offer => (
               <OfferCard
                 key={offer._id}
                 offer={offer}
                 onApply={handleApply}
-                onToggleFavorite={() => handleToggleFavorite(offer._id, offer.isFavorite)}
+                onToggleFavorite={() => handleToggleFavorite(offer._id, !!offer.isFavorite)}
               />
             ))}
           </div>
@@ -277,18 +268,20 @@ export default function UserDashboard() {
           <button onClick={prevPage} disabled={currentPage === 1} className={`p-2 rounded-lg border transition-colors ${currentPage === 1 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 border-gray-300'}`} aria-label="Page précédente">
             <ChevronLeftIcon className="h-5 w-5" />
           </button>
-          {getPageNumbers().map((number) => (
-            <button key={number} onClick={() => paginate(number)} className={`w-10 h-10 rounded-lg border flex items-center justify-center transition-colors ${currentPage === number ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-indigo-50 hover:text-indigo-600'}`} aria-label={`Page ${number}`}>
+
+          {getPageNumbers().map(number => (
+            <button key={number} onClick={() => goToPage(number)} className={`w-10 h-10 rounded-lg border flex items-center justify-center transition-colors ${currentPage === number ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-indigo-50 hover:text-indigo-600'}`} aria-label={`Page ${number}`}>
               {number}
             </button>
           ))}
+
           <button onClick={nextPage} disabled={currentPage === totalPages} className={`p-2 rounded-lg border transition-colors ${currentPage === totalPages ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 border-gray-300'}`} aria-label="Page suivante">
             <ChevronRightIcon className="h-5 w-5" />
           </button>
         </div>
       )}
 
-      {/* Message si aucune offre */}
+      {/* Aucune offre */}
       {!isLoading && filteredOffers.length === 0 && (
         <div className="text-center py-16">
           <div className="bg-white rounded-lg p-8 shadow-sm max-w-md mx-auto">
